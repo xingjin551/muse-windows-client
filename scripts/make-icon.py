@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Generate the app icon (PNG + ICO) with Pillow. Run once; outputs are committed."""
+"""Generate the app icon (PNG + ICO) with Pillow.
+
+Run by CI before packaging (the icon files are not pushed through the
+GitHub connector), and safe to run locally on Linux, macOS, or Windows.
+"""
 
 from PIL import Image, ImageDraw, ImageFont
 from pathlib import Path
@@ -16,11 +20,23 @@ draw.rounded_rectangle([8, 8, SIZE - 8, SIZE - 8], radius=96, fill=(43, 45, 123,
 draw.rounded_rectangle([8, 8, SIZE - 8, SIZE // 2], radius=96, fill=(58, 61, 155, 255))
 draw.rectangle([8, SIZE // 2 - 40, SIZE - 8, SIZE // 2], fill=(58, 61, 155, 255))
 
-# Letter M.
-try:
-    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 300)
-except OSError:
-    font = ImageFont.load_default()
+# Letter M. Try a bold sans on each platform; the Windows CI runner has
+# no DejaVu, and Pillow's bare default font is far too small at 512px,
+# so fall back to load_default(size=...) (Pillow >= 10.1) last.
+font = None
+for candidate in (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",  # Linux
+    "C:\\Windows\\Fonts\\segoeuib.ttf",  # Windows: Segoe UI Bold
+    "C:\\Windows\\Fonts\\arialbd.ttf",  # Windows: Arial Bold
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",  # macOS
+):
+    try:
+        font = ImageFont.truetype(candidate, 300)
+        break
+    except OSError:
+        continue
+if font is None:
+    font = ImageFont.load_default(size=300)
 text = "M"
 bbox = draw.textbbox((0, 0), text, font=font)
 x = (SIZE - (bbox[2] - bbox[0])) / 2 - bbox[0]
